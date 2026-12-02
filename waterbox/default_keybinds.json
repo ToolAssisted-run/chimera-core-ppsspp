@@ -4,7 +4,8 @@
 		"bindings of its own - a package that declares a controller says how it is played by",
 		"default; the user's own bindings always win. The face-button layout follows the common",
 		"emulator convention: Z/X for the primary pair (Cross/Circle), A/S above them",
-		"(Square/Triangle), Q/W for the shoulders."
+		"(Square/Triangle), Q/W for the shoulders. A pad reads its stick's up as negative and the",
+		"core takes up as positive, as a movie records it: the stick's up and down are multiplied by -1."
 	],
 	"AllTrollers": {
 		"PSP Controller": {
@@ -36,7 +37,7 @@
 			},
 			"P1 L-Stick Y": {
 				"Value": "X1 LeftThumbY Axis",
-				"Mult": 1.0,
+				"Mult": -1.0,
 				"Deadzone": 0.1,
 				"ButtonBindPositive": "",
 				"ButtonBindNegative": ""

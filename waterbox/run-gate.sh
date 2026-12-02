@@ -479,5 +479,16 @@ else
 fi
 rm -rf "$vkwork"
 
+# A gamepad's stick through the default binding (chimera#720): Chimera hands a
+# core a pad's y axis negative upwards, as SDL reads it, and the core takes
+# the stick with up positive, so the y binding multiplies by -1. The check
+# works the values out as Chimera does (tests/check-pad-sticks.py) for the
+# stick pushed up, down, left and right.
+if sticks="$(python3 -I "$here/tests/check-pad-sticks.py" "$here" 2>&1)"; then
+	echo "PASS pad-sticks ($sticks)"
+else
+	echo "FAIL pad-sticks ($sticks)"; fail=1
+fi
+
 rm -f "$irset"
 exit $fail

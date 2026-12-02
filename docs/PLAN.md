@@ -653,3 +653,49 @@ no image here), whose new cheats leg the core from before this change fails,
 and Chimera's package contract tests (0 failed). Not tested: any commercial
 game's codes.
 
+## A pad's stick pushed up is up on the PSP (2026-12-02, Chimera issue 720)
+
+The same fault as the Vita3K core's (Chimera issue 720): a gamepad's stick
+pushed up reached the PSP as down. Chimera hands a core a gamepad's sticks as
+SDL reads them, with the y axis negative upwards. This core declares its
+stick with up positive (waterbox.config) and hands it on that way
+(`SetAxis`, then PPSSPP's `__CtrlSetAnalogXY`, where a positive y is up), but
+the default binding multiplied the stick's y by 1, so a pad pushed up
+recorded -128, which is down. The axis note said up positive was "the
+natural gamepad passthrough"; it is not, and the note now says so. The owner
+decided to fix this core, the 3DS core and the Wii U core together ("Fix all
+three", user-decided, 2026-12-02).
+
+**The change.** The default binding of the stick's y now multiplies it by
+-1. The core itself is not changed: a movie made before plays exactly as it
+did, and a recorded value keeps its meaning, up positive, as the declaration
+says. An older movie made with a pad holds what the pad sent then, reversed,
+and still plays as recorded. Someone who saved their own binding for the
+stick's y keeps it (Chimera keeps a binding that differs from the
+package's), so it stays reversed until they press Flip Axis. A key bound to
+the stick's "positive" side now pushes it down, as Chimera applies the
+multiplier to keys too; none is bound by default.
+
+**The test.** `waterbox/tests/check-pad-sticks.py` works out, as Chimera does
+(gamepads.cpp, bindings.cpp `analogValue`), what the default bindings make
+of the stick pushed all the way up, down, left and right, and checks that
+each lands on the declared side. The test script runs it as its
+`pad-sticks` test.
+
+**Measured.**
+
+- `check-pad-sticks.py` with the bindings as they were fails on the stick's
+  y: pushed up it records -128, pushed down 127. With the change: up +127,
+  down -128, left -128, right +127.
+- The test script, all of it: 16 tests pass, 0 fail, 3 skipped (lbp, game
+  and vk:game: no image here).
+- Chimera's package contract tests on the package: 25 tests pass, 0 fail.
+- The PSP's side was read in the code, not seen in a run. PPSSPP's
+  `__CtrlSetAnalogXY` makes +127 the stick byte 1 and -128 the byte 255, and
+  a PSP program reads 0 as the top. None of the free test programs here
+  prints the stick in analog mode: pspautotests' ctrl/sampling reads it in
+  digital mode, where the PSP reports 128 whatever is held (a run with the
+  stick held printed 128), and the NeHe lesson 10 demo drew nothing in
+  run-native.
+
+Not tested: a game played with a real gamepad.
