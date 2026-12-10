@@ -50,17 +50,19 @@ aqt) and builds Chimera; the workflow keeps Qt in `~/qt` between runs.
 
 Built from source by the build itself, never taken from the system:
 
-- FFmpeg, from PPSSPP's own pinned fork (the `ffmpeg` submodule inside
-  `extern/ppsspp`), once per flavour, by `waterbox/build-ffmpeg.sh`. Decoders
-  only, no assembly, no runtime CPU detection, no threads, no network.
+- FFmpeg, the part of it PPSSPP carries in its own tree (`ext/ffmpeg`),
+  compiled by meson like the rest, from the file list upstream keeps
+  (`ext/ffmpeg-build/sources.mk`, read by `waterbox/sources.sh ffmpeg`).
+  Decoders only, no assembly and no network, as upstream configures it; this
+  core also turns off threads and run-time CPU detection
+  (`waterbox/ffmpeg-config/config.h`).
 - musl's math library, for the native reference, by
   `waterbox/build-muslmath.sh`. The guest computes with musl's math and the
   reference must compute with the same.
 - PPSSPP's assets (fonts, tables, atlas), packed into the binary by
   `waterbox/build-assets.py`.
 
-meson runs the first two at configure time: FFmpeg for the flavour being
-configured, the math library for the native one.
+meson builds the math library at configure time, for the native flavour.
 
 Downloaded by the build: when miniBox builds its C++ guest toolchain it fetches
 the GCC source that matches the host compiler (about 84 MB, with `curl`) to
@@ -84,13 +86,12 @@ git submodule update --init --depth 1 extern/ppsspp
 cd extern/ppsspp
 git submodule update --init --depth 1 \
   ext/zstd ext/cpu_features ext/rapidjson ext/libchdr ext/lua \
-  ext/aemu_postoffice ext/glslang ext/SPIRV-Cross pspautotests ffmpeg
+  ext/aemu_postoffice ext/glslang ext/SPIRV-Cross pspautotests
 ```
 
-`pspautotests` is the test content of both gates. `ffmpeg` is the fork the
-build compiles. `ext/glslang` and `ext/SPIRV-Cross` are the shader compiler
-and the shader reader of PPSSPP's Vulkan renderer, which the guest has (the
-Renderer setting's `vulkan-hw`).
+`pspautotests` is the test content of both gates. `ext/glslang` and
+`ext/SPIRV-Cross` are the shader compiler and the shader reader of PPSSPP's
+Vulkan renderer, which the guest has (the Renderer setting's `vulkan-hw`).
 
 Get Chimera. For the core and the core gate, miniBox is the only submodule
 needed, and that is what the `core-gate` job initialises:
@@ -141,7 +142,7 @@ CI keeps that directory between runs with `actions/cache@v4` and skips
 
 ### Patches
 
-`patches/` holds the patch series against `extern/ppsspp` (four patches).
+`patches/` holds the patch series against `extern/ppsspp` (five patches).
 `waterbox/apply-patches.sh` applies it, and meson runs that script every time
 either flavour is configured, so there is nothing to do by hand. The script
 takes each patch in order: a patch that applies cleanly is applied, and any
@@ -159,8 +160,7 @@ ninja -C build/meson-guest core.wbx
 `setup-guest.sh` writes the meson cross file `build/guest-cross.ini` (it holds
 machine-local paths; `build/` is ignored) and configures `build/meson-guest`
 with it, or reconfigures it when it exists. Arguments after `-m` are passed to
-meson. Configuring builds FFmpeg for the guest into `waterbox/obj-guest/ffmpeg`
-when it is not already built. The result is `build/meson-guest/core.wbx`.
+meson. The result is `build/meson-guest/core.wbx`.
 
 Which upstream sources are compiled is decided in one place,
 `waterbox/sources.sh`, for both flavours.
@@ -177,11 +177,10 @@ meson setup build/meson-native "-Dminibox_dir=$mb"
 ninja -C build/meson-native
 ```
 
-Configuring builds FFmpeg for the host into `waterbox/obj-native/ffmpeg` and
-musl's math library into `waterbox/obj-native/libmuslmath.a` when they are not
-already built. It needs miniBox built first: `run-wbx` links
-`libminiboxhost.so`, and the math library is compiled against the guest
-sysroot's headers.
+Configuring builds musl's math library into
+`waterbox/obj-native/libmuslmath.a` when it is not already built. It needs
+miniBox built first: `run-wbx` links `libminiboxhost.so`, and the math
+library is compiled against the guest sysroot's headers.
 
 The `core-gate` job builds the guest first and the native reference second.
 
@@ -363,21 +362,15 @@ Project files, declared in `waterbox/file_slots.json`:
 
 ## Troubleshooting
 
-- `ffmpeg submodule missing`: the `ffmpeg` submodule inside `extern/ppsspp`
-  is not initialised. The message gives the command; "Get the sources" above
-  initialises everything the build needs.
 - `pass -Dminibox_dir=<miniBox checkout>` from meson: the native configure
   was given no miniBox and there is none at
   `../chimera/extern/chimera-common-minibox`.
 - `no libminiboxhost.so under ...`: miniBox is not built. See "Build miniBox".
 - `miniBox C++ guest toolchain missing under .../build/meson-cpp`: the same;
   it must be the build with `-Dguest_cpp=true`.
-- FFmpeg fails to configure or build: the script prints the end of
-  `waterbox/obj-<flavour>/ffmpeg-build/configure.log` or `make.log`.
-- FFmpeg and the math library are built once and then reported as
-  `already built`. To rebuild them, for example after the guest toolchain's
-  flags changed, remove `waterbox/obj-guest` or `waterbox/obj-native` and
-  configure again.
+- The math library is built once and then reported as `already built`. To
+  rebuild it, for example after the guest toolchain's flags changed, remove
+  `waterbox/obj-native` and configure again.
 - A change to a patch has no effect: `apply-patches.sh` skips a patch that
   does not apply, without a message. Check the submodule's working tree.
 - `FAIL <name> (missing: ... - the pinned test set has moved)`: the

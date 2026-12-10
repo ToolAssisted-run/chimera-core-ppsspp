@@ -40,6 +40,9 @@ defs = [
   '-DSTACK_LINE_READER_BUFFER_SIZE=1024', '-DSFMT_MEXP=19937',
   '-D_7ZIP_ST', '-DZ7_ST', '-DCHIMERA_WATERBOX', '-DZSTD_DISABLE_ASM=1',
   '-DUSE_FFMPEG=1',
+  # upstream's profiler is compiled in by default since v2.0 and switched on at
+  # run time; this core has no use for it (it keeps a record for each thread)
+  '-DNO_PROFILER',
   '-Wno-deprecated-declarations',
 ]
 # The Vulkan renderer is the guest's only (chimera issue 248): what it draws
@@ -54,9 +57,10 @@ inc = include_directories(
   pp, pp / 'Common', pp / 'ext', pp / 'ext/zlib',
   pp / 'ext/libpng17', pp / 'ext/zstd/lib', pp / 'ext/snappy',
   pp / 'ext/cpu_features/include', pp / 'ext/libchdr/include',
-  pp / 'ext/libchdr/deps/lzma-24.05/include', pp / 'ext/rapidjson/include',
+  pp / 'ext/libchdr/deps/lzma-26.02/include', pp / 'ext/rapidjson/include',
   pp / 'ext/libzip', pp / 'ext/lzma-sdk',
   pp / 'ext/glslang',   # as upstream's build has it: glslang's headers name each other from here
+  pp / 'ext/ffmpeg',    # FFmpeg's public headers, which PPSSPP includes as "libavcodec/..."
   'waterbox',
 )
 
@@ -91,28 +95,27 @@ assets = custom_target('assets',
 assets_table = declare_dependency(sources: [assets[1]])
 
 # ---- ffmpeg ----------------------------------------------------------------
-# PPSSPP's pinned fork, decode-only, no asm, no runtime CPU detection and no
-# threads - the flags are what make its output a function of the input rather
-# than of the host. It has its own configure/make, so it is built once, beside
-# the sources, and linked as five static archives.
-flavor = meson.is_cross_build() ? 'guest' : 'native'
-message('building ffmpeg (' + flavor + ') if it is not already built...')
-run_command(files('waterbox/build-ffmpeg.sh'), '-m', mb, flavor, check: true)
-ffmpeg_dir = meson.current_source_dir() / 'waterbox/obj-' + flavor + '/ffmpeg'
-ffmpeg_libs = []
-foreach lib : ['avformat', 'avcodec', 'swscale', 'swresample', 'avutil']
-  ffmpeg_libs += ffmpeg_dir / 'lib/lib' + lib + '.a'
-endforeach
-ffmpeg_inc = include_directories('waterbox/obj-' + flavor + '/ffmpeg/include')
+# The part of FFmpeg 3.0.2 PPSSPP uses, which upstream carries in ext/ffmpeg
+# and builds with no configure step: a hand-kept config.h and a list of files
+# (ext/ffmpeg-build). Decoders only, no assembly, no architecture-specific
+# code. This core's config.h (waterbox/ffmpeg-config) is upstream's with
+# threads and run-time CPU detection off, so what FFmpeg computes is a
+# function of its input and not of the host. It is first on the include path,
+# ahead of upstream's, which it includes.
+ffmpeg_lib = static_library('ffmpeg',
+  files(run_command(sources_sh, 'ffmpeg', check: true).stdout().strip().split('\n')),
+  include_directories: include_directories('waterbox/ffmpeg-config', pp / 'ext/ffmpeg-build', pp / 'ext/ffmpeg'),
+  c_args: ['-DHAVE_AV_CONFIG_H', '-D_ISOC99_SOURCE', '-D_FILE_OFFSET_BITS=64', '-D_LARGEFILE_SOURCE',
+           '-w', '-Werror=implicit-function-declaration'])
 
 # ---- the vendored archives -------------------------------------------------
 # libchdr and the 7z sdk each bundle an LZMA. Upstream keeps them in separate
 # archives so the duplicate symbols resolve from whichever the linker meets
 # first, and the link order below preserves that.
-chdr_deps_lib = static_library('chdr-deps', chdr_deps_sources,
-  include_directories: inc,
-  c_args: ['-D__SWITCH__'])   # libchdr's CpuArch.c reuses this workaround, as upstream does
-chdr_lib = static_library('chdr', chdr_sources, include_directories: inc)
+chdr_deps_lib = static_library('chdr-deps', chdr_deps_sources, include_directories: inc)
+# as upstream's ext/libchdr-build: PPSSPP's own zlib and zstd, not the copies libchdr bundles
+chdr_lib = static_library('chdr', chdr_sources, include_directories: inc,
+  c_args: ['-DCHDR_SYSTEM_ZLIB', '-DCHDR_SYSTEM_ZSTD'])
 
 # ---- the Vulkan renderer's libraries (guest only) ---------------------------
 # glslang compiles the GLSL PPSSPP writes into SPIR-V, SPIRV-Cross reads a
@@ -171,9 +174,9 @@ if meson.is_cross_build()
       'waterbox/vk-shim.cpp',
       'waterbox/guest-stubs/guest-syscalls.cpp'),
     name_suffix: 'wbx',
-    include_directories: [inc, ffmpeg_inc],
+    include_directories: inc,
     dependencies: [assets_table],
-    link_with: [chdr_deps_lib, chdr_lib, lzmasdk_lib] + vk_libs,
+    link_with: [chdr_deps_lib, chdr_lib, lzmasdk_lib, ffmpeg_lib] + vk_libs,
     link_args: [
       '-static', '-no-pie',
       '-Wl,--eh-frame-hdr', '-Wl,-O2', '-Wl,--no-relax',
@@ -182,7 +185,7 @@ if meson.is_cross_build()
       '-Wl,-u,pthread_once', '-Wl,-u,pthread_cond_wait',
       '-Wl,-u,pthread_cond_broadcast', '-Wl,-u,pthread_key_create',
       mbuild / 'source/guest/cxxglue.c.o',
-      mbuild / 'source/guest/emulibc.c.o'] + ffmpeg_libs + [
+      mbuild / 'source/guest/emulibc.c.o',
       '-L' + sr / 'lib', '-lstdc++', '-lgcc', '-lgcc_eh', '-lc'])
 else
   # ---- the native reference and the sandbox driver --------------------------
@@ -199,10 +202,10 @@ else
 
   executable('run-native',
     core_sources + driver_sources + [assets[0], git_version] + files('waterbox/run-native.cpp'),
-    include_directories: [inc, ffmpeg_inc],
+    include_directories: inc,
     dependencies: [assets_table, threads, dl, rt],
-    link_with: [chdr_deps_lib, chdr_lib, lzmasdk_lib],
-    link_args: ffmpeg_libs + [muslmath])
+    link_with: [chdr_deps_lib, chdr_lib, lzmasdk_lib, ffmpeg_lib],
+    link_args: [muslmath])
 
   # The host library lives in whichever miniBox build dir was configured. The
   # C flavor (meson-linux) and the C++ flavor (meson-cpp) both build it, and

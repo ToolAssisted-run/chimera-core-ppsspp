@@ -11,16 +11,18 @@ in `docs/BUILDING.md`.
 
 ## Layout
 
-- `extern/ppsspp` - upstream PPSSPP, a submodule. Its `pspautotests` and
-  `ffmpeg` submodules are the test content and the FFmpeg the build compiles.
+- `extern/ppsspp` - upstream PPSSPP, a submodule. Its `pspautotests`
+  submodule is the test content. The FFmpeg the build compiles is part of
+  its tree (`ext/ffmpeg`).
 - `patches/` - the patch series against `extern/ppsspp`.
 - `meson.build`, `meson_options.txt` - both flavours: a cross configure is the
   guest (`core.wbx`), a native one is the reference (`run-native`, `run-wbx`).
 - `waterbox/sources.sh` - which upstream sources are compiled, for both.
 - `waterbox/setup-guest.sh` - writes the cross file and configures the guest.
 - `waterbox/apply-patches.sh` - applies the patches; meson runs it.
-- `waterbox/build-ffmpeg.sh`, `build-muslmath.sh`, `build-assets.py` - FFmpeg
-  per flavour, musl's math for the reference, the embedded assets.
+- `waterbox/build-muslmath.sh`, `build-assets.py` - musl's math for the
+  reference, the embedded assets. `waterbox/ffmpeg-config/config.h` - how
+  FFmpeg is configured: upstream's settings, without threads.
 - `waterbox/build-package.sh` - builds the guest and writes the package.
 - `waterbox/vk-shim.cpp` - the guest end of Chimera's Vulkan bridge, for the
   Renderer setting's `vulkan-hw` (PPSSPP's Vulkan renderer; the guest only).
@@ -53,7 +55,7 @@ sudo apt-get install -y --no-install-recommends meson ninja-build build-essentia
 git submodule update --init --depth 1 extern/ppsspp
 git -C extern/ppsspp submodule update --init --depth 1 \
   ext/zstd ext/cpu_features ext/rapidjson ext/libchdr ext/lua \
-  ext/aemu_postoffice ext/glslang ext/SPIRV-Cross pspautotests ffmpeg
+  ext/aemu_postoffice ext/glslang ext/SPIRV-Cross pspautotests
 
 # Chimera and miniBox (~/chimera is the scripts' fallback)
 git clone https://github.com/ToolAssisted-run/chimera.git ~/chimera

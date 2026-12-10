@@ -237,7 +237,7 @@ public:
 		return (size_t)size;
 	}
 
-	size_t SeekFile(u32 handle, s32 position, FileMove type) override {
+	size_t SeekFile(u32 handle, s64 position, FileMove type) override {
 		auto it = open_.find(handle);
 		if (it == open_.end())
 			return (size_t)-1;
@@ -297,17 +297,27 @@ public:
 		return true;
 	}
 
+	// A rename keeps the file in its folder: only the last part of "to" counts,
+	// as upstream's folder-backed stick does (DirectoryFileSystem::RenameFile).
 	int RenameFile(const std::string &from, const std::string &to) override {
+		size_t cut = to.find_last_of("/\\");
+		std::string name = cut == std::string::npos ? to : to.substr(cut + 1);
+		return MoveFileToPath(from, ParentOf(Normalize(from)) + "/" + name);
+	}
+
+	// "to" is a whole path, so the file can go to another folder (the memory
+	// stick's rename devctl, 0x02415830, since PPSSPP v2.0).
+	int MoveFileToPath(const std::string &from, const std::string &to) override {
 		std::string fromKey = UpperKey(Normalize(from));
-		// "to" may be just the new name, relative to from's directory.
-		std::string toNorm = (to.find('/') != std::string::npos || to.find('\\') != std::string::npos)
-			? Normalize(to)
-			: ParentOf(Normalize(from)) + "/" + to;
-		std::string toKey = UpperKey(Normalize(toNorm));
+		std::string toNorm = Normalize(to);
+		std::string toKey = UpperKey(toNorm);
 		auto it = nodes_.find(fromKey);
 		if (it == nodes_.end())
 			return -1;
 		if (nodes_.count(toKey) && toKey != fromKey)
+			return -1;
+		auto parent = nodes_.find(UpperKey(ParentOf(toNorm)));
+		if (parent == nodes_.end() || !parent->second.isDirectory)
 			return -1;
 		if (it->second.isDirectory) {
 			// move the subtree

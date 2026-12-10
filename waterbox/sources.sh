@@ -11,7 +11,7 @@
 #
 # Prints paths relative to the repository root, one per line.
 #
-# Usage: sources.sh [main|chdr|lzmasdk]
+# Usage: sources.sh [main|chdr|chdr-deps|lzmasdk|ffmpeg|vulkan|glslang|spirv-cross]
 set -eu
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
@@ -43,7 +43,7 @@ common_srcs() {
 		Net/HTTPClient.cpp Net/HTTPHeaders.cpp Net/HTTPRequest.cpp Net/HTTPServer.cpp \
 		Net/NetBuffer.cpp Net/Resolve.cpp Net/Sinks.cpp Net/URL.cpp \
 		System/Display.cpp System/OSD.cpp System/Request.cpp \
-		Render/TextureAtlas.cpp Render/DrawBuffer.cpp Render/Text/draw_text.cpp
+		Render/TextureAtlas.cpp Render/DrawBuffer.cpp Render/DropShadow.cpp Render/Text/draw_text.cpp
 	do
 		echo "$pp/Common/$f"
 	done
@@ -85,6 +85,16 @@ ext_srcs() {
 	echo "$pp/ext/aemu_postoffice/client/delay_impl_cpp.cpp"
 	echo "$pp/ext/aemu_postoffice/client/log_impl_ppsspp.cpp"
 	echo "$pp/ext/aemu_postoffice/client/sock_impl_linux.c"
+	echo "$pp/ext/aemu_postoffice/client/list.c"
+	echo "$pp/ext/aemu_postoffice/client/enet.c"
+	echo "$pp/ext/aemu_postoffice/adhocctl/client/adhocctl.c"
+	echo "$pp/ext/aemu_postoffice/adhocctl/client/adhocctl_mem.c"
+	# the relay server's semaphore, which its class holds; the server itself
+	# is a stub (waterbox/stubs/PostofficeServer.cpp)
+	echo "$pp/ext/aemu_postoffice/server_cpp/semaphore.cpp"
+	# libdeflate's compressor alone, for writing CSO files, as upstream builds it
+	echo "$pp/ext/libdeflate/lib/deflate_compress.c"
+	echo "$pp/ext/libdeflate/lib/utils.c"
 	echo "$pp/ext/xbrz/xbrz.cpp"
 	echo "$pp/ext/basis_universal/basisu_transcoder.cpp"
 	# libzip: POSIX only - no Windows crypto, no winzip AES, no UWP randomness
@@ -99,11 +109,11 @@ ext_srcs() {
 
 # libchdr and the 7z sdk each bundle an LZMA; upstream keeps them apart as two
 # static libraries and so do we (same-named symbols resolve from whichever
-# archive the linker meets first, matching the CMake build).
+# archive the linker meets first, matching the CMake build). Upstream's own
+# build of libchdr (ext/libchdr-build) takes the LZMA decoder alone from its
+# deps, uses PPSSPP's zlib and zstd, and the dr_flac backend.
 chdr_srcs() {
-	for f in Alloc.c Bra.c Bra86.c BraIA64.c CpuArch.c Delta.c LzFind.c LzmaDec.c LzmaEnc.c Lzma86Dec.c Sort.c; do
-		echo "$pp/ext/libchdr/deps/lzma-24.05/src/$f"
-	done
+	echo "$pp/ext/libchdr/deps/lzma-26.02/src/LzmaDec.c"
 	ls "$pp"/ext/libchdr/src/*.c
 }
 
@@ -111,6 +121,17 @@ lzmasdk_srcs() {
 	for f in 7zArcIn.c 7zBuf.c 7zCrc.c 7zCrcOpt.c 7zDec.c 7zFile.c 7zStream.c Bcj2.c Bra.c Bra86.c Delta.c Lzma2Dec.c LzmaDec.c; do
 		echo "$pp/ext/lzma-sdk/$f"
 	done
+}
+
+# FFmpeg, as upstream vendors it in ext/ffmpeg: the files its build list
+# (ext/ffmpeg-build/sources.mk) names, less the threading ones. This core
+# builds FFmpeg without threads (waterbox/ffmpeg-config/config.h), so that
+# decoding never depends on how many processors the host has.
+ffmpeg_srcs() {
+	grep -o -E 'lib[a-z]+/[A-Za-z0-9_/]+\.c' "$pp/ext/ffmpeg-build/sources.mk" | grep -v \
+		-e "^libavcodec/pthread" \
+		-e "^libavcodec/frame_thread_encoder.c$" \
+		| sed "s|^|$pp/ext/ffmpeg/|"
 }
 
 # The Vulkan renderer (chimera issue 248), compiled for the guest only: the
@@ -153,5 +174,6 @@ case "${1:-main}" in
 	chdr-deps) chdr_srcs | grep '/deps/' | sort ;;
 	chdr) chdr_srcs | grep -v '/deps/' | sort ;;
 	lzmasdk) lzmasdk_srcs | sort ;;
-	*) echo "usage: sources.sh [main|chdr|chdr-deps|lzmasdk|vulkan|glslang|spirv-cross]" >&2; exit 2 ;;
+	ffmpeg) ffmpeg_srcs | sort ;;
+	*) echo "usage: sources.sh [main|chdr|chdr-deps|lzmasdk|ffmpeg|vulkan|glslang|spirv-cross]" >&2; exit 2 ;;
 esac

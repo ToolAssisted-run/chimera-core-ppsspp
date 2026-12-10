@@ -1,8 +1,8 @@
 diff --git a/Core/HW/Display.cpp b/Core/HW/Display.cpp
-index f21d442d33..3d7bb1cd9a 100644
+index c3af4ba7e0..bdfaedd0a7 100644
 --- a/Core/HW/Display.cpp
 +++ b/Core/HW/Display.cpp
-@@ -230,9 +230,22 @@ bool DisplayIsRunningSlow() {
+@@ -272,9 +272,22 @@ bool DisplayIsRunningSlow() {
  	return false;
  }
  

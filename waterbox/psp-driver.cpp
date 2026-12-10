@@ -540,7 +540,7 @@ bool pspdrv_boot(const PspDrvConfig &cfg, std::string *error) {
 	g_Config.iTimeFormat = cfg.timeFormat;
 	g_Config.bEncryptSave = cfg.encryptSave;
 	g_Config.sNickName = cfg.nickName;
-	g_Config.iTimeZone = cfg.timeZoneMinutes;
+	g_Config.iTimeZoneOffset = cfg.timeZoneMinutes;
 	g_Config.bDayLightSavings = cfg.daylightSavings;
 	g_Config.iDateFormat = cfg.dateFormat;
 	g_Config.iButtonPreference = cfg.buttonPreference;
@@ -550,7 +550,6 @@ bool pspdrv_boot(const PspDrvConfig &cfg, std::string *error) {
 	g_Config.iInternalResolution = 1;
 	g_Config.bVertexDecoderJit = true;
 	g_Config.bSoftwareRendering = true;
-	g_Config.iSplineBezierQuality = 2;
 	g_Config.bHighQualityDepth = true;
 	g_Config.bMemStickInserted = true;
 	g_Config.iMemStickSizeGB = 4;

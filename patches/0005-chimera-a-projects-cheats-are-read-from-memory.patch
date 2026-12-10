@@ -1,8 +1,8 @@
 diff --git a/Core/CwCheat.cpp b/Core/CwCheat.cpp
-index 704b875984..8006ddf948 100644
+index 970eab1b54..3e5e57e923 100644
 --- a/Core/CwCheat.cpp
 +++ b/Core/CwCheat.cpp
-@@ -49,8 +49,14 @@ static inline std::string TrimString(std::string_view s) {
+@@ -50,8 +50,14 @@ static inline std::string TrimString(std::string_view s) {
     return wsback > wsfront ? std::string(wsfront, wsback) : std::string();
  }
  
@@ -18,7 +18,7 @@ index 704b875984..8006ddf948 100644
  	validGameID_ = ReplaceAll(gameID, "-", "");
  }
  
-@@ -218,7 +224,7 @@ static void __CheatStart() {
+@@ -237,7 +243,7 @@ static void __CheatStart() {
  	cheatEngine = new CWCheatEngine(g_paramSFO.GetDiscID());
  	// This only generates ini files on boot, let's leave homebrew ini file for UI.
  	std::string realGameID = g_paramSFO.GetValueString("DISC_ID");
@@ -28,10 +28,10 @@ index 704b875984..8006ddf948 100644
  	}
  
 diff --git a/Core/CwCheat.h b/Core/CwCheat.h
-index 3f8c22a655..e42016231a 100644
+index 2b7e325248..fc3fbaedf1 100644
 --- a/Core/CwCheat.h
 +++ b/Core/CwCheat.h
-@@ -81,6 +81,9 @@ class CWCheatEngine {
+@@ -100,6 +100,9 @@ class CWCheatEngine {
  	Path filename_;
  };
  

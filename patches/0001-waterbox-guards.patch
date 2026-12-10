@@ -1,8 +1,8 @@
 diff --git a/Common/ExceptionHandlerSetup.cpp b/Common/ExceptionHandlerSetup.cpp
-index fa2b57926f..1147307742 100644
+index f267095988..15d7c7684a 100644
 --- a/Common/ExceptionHandlerSetup.cpp
 +++ b/Common/ExceptionHandlerSetup.cpp
-@@ -259,6 +259,12 @@ void InstallExceptionHandler(BadAccessHandler badAccessHandler, bool logStackTra
+@@ -256,6 +256,12 @@ void InstallExceptionHandler(BadAccessHandler badAccessHandler, bool logStackTra
  	if (!badAccessHandler) {
  		return;
  	}
@@ -48,10 +48,10 @@ index 00e6a3df48..02d7cb4ef3 100644
  }
 +#endif  // SOFTGPU_ONLY
 diff --git a/Common/MemArenaPosix.cpp b/Common/MemArenaPosix.cpp
-index 38598a2d7e..8f41fd9d0c 100644
+index 8db293a86b..bfd7327399 100644
 --- a/Common/MemArenaPosix.cpp
 +++ b/Common/MemArenaPosix.cpp
-@@ -162,7 +162,10 @@ u8* MemArena::Find4GBBase() {
+@@ -174,7 +174,10 @@ u8* MemArena::Find4GBBase() {
  		return hardcoded_ptr;
  	}
  #elif defined(NO_MMAP)
@@ -62,12 +62,12 @@ index 38598a2d7e..8f41fd9d0c 100644
 +    void* base = std::calloc(1, 0x10000000);
      return static_cast<u8*>(base);
  #else
- 	size_t size = 0x10000000;
+ 	// Keep the range reserved and map the views over it, so nothing else can be allocated in the gaps
 diff --git a/Common/MemoryUtil.cpp b/Common/MemoryUtil.cpp
-index 7817c37db3..9bedca8fad 100644
+index 335a280b67..aade4988b3 100644
 --- a/Common/MemoryUtil.cpp
 +++ b/Common/MemoryUtil.cpp
-@@ -204,6 +204,11 @@ void *AllocateExecutableMemory(size_t size) {
+@@ -248,6 +248,11 @@ void *AllocateExecutableMemory(size_t size) {
  	if (PlatformIsWXExclusive())
  		prot = PROT_READ | PROT_WRITE;  // POST_EXEC is added later in this case.
  
@@ -79,30 +79,11 @@ index 7817c37db3..9bedca8fad 100644
  	void* ptr = mmap(map_hint, size, prot, MAP_ANON | MAP_PRIVATE, -1, 0);
  
  	if (ptr == MAP_FAILED) {
-diff --git a/Common/Profiler/Profiler.cpp b/Common/Profiler/Profiler.cpp
-index 0b41fa9c3a..4a8436a9df 100644
---- a/Common/Profiler/Profiler.cpp
-+++ b/Common/Profiler/Profiler.cpp
-@@ -55,6 +55,14 @@ static int threadIdAfterLast = 0;
- static std::mutex threadsLock;
- static CategoryFrame *history;
- #if MAX_THREADS > 1
-+// CHIMERA_GUEST: direct TLS would compile to %fs-relative access, which
-+// inside the miniBox sandbox points at HOST TLS (see chimera-core-ppsspp).
-+// Green threads run one at a time, and these are keyed caches / cosmetic
-+// state, so plain statics are safe.
-+#ifdef CHIMERA_GUEST
-+#define thread_local
-+#endif
-+
- thread_local int profilerThreadId = -1;
- #else
- static int profilerThreadId = 0;
 diff --git a/Common/Thread/ThreadUtil.cpp b/Common/Thread/ThreadUtil.cpp
-index e842a03124..b973b00964 100644
+index 5ea4f54f06..b4ae13de02 100644
 --- a/Common/Thread/ThreadUtil.cpp
 +++ b/Common/Thread/ThreadUtil.cpp
-@@ -67,6 +67,14 @@ void RegisterAttachDetach(AttachDetachFunc attach, AttachDetachFunc detach) {
+@@ -69,6 +69,14 @@ void RegisterAttachDetach(AttachDetachFunc attach, AttachDetachFunc detach) {
  #endif
  
  #ifdef TLS_SUPPORTED
@@ -117,7 +98,7 @@ index e842a03124..b973b00964 100644
  static thread_local const char *curThreadName;
  #endif
  
-@@ -139,6 +147,8 @@ void SetCurrentThreadName(const char *threadName) {
+@@ -141,6 +149,8 @@ void SetCurrentThreadName(const char *threadName) {
  	wchar_t buffer[256];
  	ConvertUTF8ToWString(buffer, ARRAY_SIZE(buffer), threadName);
  	SetThreadDescription(GetCurrentThread(), buffer);
@@ -126,8 +107,25 @@ index e842a03124..b973b00964 100644
  #elif PPSSPP_PLATFORM(ANDROID) || PPSSPP_PLATFORM(LINUX)
  	pthread_setname_np(pthread_self(), threadName);
  #elif defined(__APPLE__)
+diff --git a/Core/Core.cpp b/Core/Core.cpp
+index fabfe45556..6adb135958 100644
+--- a/Core/Core.cpp
++++ b/Core/Core.cpp
+@@ -137,6 +137,12 @@ void Core_WakeIdleCPUThread() {
+ // the CPU thread also calls Core_WakeIdleCPUThread(), so the timeout is only a backstop for state
+ // changed without one, never the normal path to noticing work.
+ static void Core_IdleWaitWhileStepping() {
++#ifdef CHIMERA_WATERBOX
++	// Chimera: the sandbox has no clock to end a timed wait (a wait every
++	// thread is in is a deadlock there), and the frame loop sets the CPU
++	// running again itself. Natively the wait was only time lost.
++	return;
++#endif
+ 	constexpr auto kMaxIdleWait = std::chrono::milliseconds(2);
+ 	{
+ 		// Don't sleep if something is already waiting on us.
 diff --git a/Core/Debugger/SymbolMap.cpp b/Core/Debugger/SymbolMap.cpp
-index a82a1f1ccf..55761d42cb 100644
+index faffe49d48..b52cd932fa 100644
 --- a/Core/Debugger/SymbolMap.cpp
 +++ b/Core/Debugger/SymbolMap.cpp
 @@ -36,7 +36,9 @@
@@ -140,7 +138,7 @@ index a82a1f1ccf..55761d42cb 100644
  
  #include "Common/CommonTypes.h"
  #include "Common/Log.h"
-@@ -1454,6 +1456,7 @@ bool SymbolMap::RemoveData(u32 startAddress, bool removeName) {
+@@ -1526,6 +1528,7 @@ bool SymbolMap::RemoveData(u32 startAddress, bool removeName) {
  	return true;
  }
  
@@ -148,7 +146,7 @@ index a82a1f1ccf..55761d42cb 100644
  // Transforms the labels to lowercase when returning. Why?
  void SymbolMap::GetLabels(std::vector<LabelDefinition> &dest) {
  	if (activeNeedUpdate_)
-@@ -1468,6 +1471,7 @@ void SymbolMap::GetLabels(std::vector<LabelDefinition> &dest) {
+@@ -1540,6 +1543,7 @@ void SymbolMap::GetLabels(std::vector<LabelDefinition> &dest) {
  		dest.push_back(entry);
  	}
  }
@@ -157,10 +155,10 @@ index a82a1f1ccf..55761d42cb 100644
  #if defined(_WIN32) && !PPSSPP_PLATFORM(UWP)
  
 diff --git a/Core/ELF/ElfReader.cpp b/Core/ELF/ElfReader.cpp
-index 2fbf5be361..0cbcb2b87a 100644
+index f2dfced9aa..beb789f398 100644
 --- a/Core/ELF/ElfReader.cpp
 +++ b/Core/ELF/ElfReader.cpp
-@@ -1091,6 +1091,15 @@ static int LoadSymbolsFromCompanion(const std::string &data, u32 moduleBase, u32
+@@ -1158,6 +1158,15 @@ static int LoadSymbolsFromCompanion(const std::string &data, u32 moduleBase, u32
  }
  
  int LoadCompanionElfDebugInfo(const Path &gameFile, u32 moduleBase, u32 moduleSize) {
@@ -215,10 +213,10 @@ index 889c30d47e..1b68409583 100644
  	lseek(fd_, absolutePos, SEEK_SET);
  	// read() returns -1 on error, not a short count. Dividing that (implicitly
 diff --git a/Core/HLE/sceRtc.cpp b/Core/HLE/sceRtc.cpp
-index 828575f834..db602aeb45 100644
+index 8b0487d44a..3f971dbc2e 100644
 --- a/Core/HLE/sceRtc.cpp
 +++ b/Core/HLE/sceRtc.cpp
-@@ -147,10 +147,21 @@ void __RtcInit()
+@@ -149,10 +149,21 @@ void __RtcInit()
  {
  	// This is the base time, the only case we use gettimeofday() for.
  	// Everything else is relative to that, "virtual time."
@@ -241,10 +239,10 @@ index 828575f834..db602aeb45 100644
  	RtcUpdateBaseTicks();
  }
 diff --git a/Core/LuaContext.cpp b/Core/LuaContext.cpp
-index 508fe1e96f..7fc0d3700e 100644
+index 4d67bc7c02..1a56094cb0 100644
 --- a/Core/LuaContext.cpp
 +++ b/Core/LuaContext.cpp
-@@ -6,7 +6,16 @@
+@@ -7,7 +7,16 @@
  #include "Core/MemMap.h"
  
  // Sol is expensive to include so we only do it here.
@@ -261,11 +259,35 @@ index 508fe1e96f..7fc0d3700e 100644
  
  LuaContext g_lua;
  
+diff --git a/Core/MemMap.cpp b/Core/MemMap.cpp
+index 4f306ee212..4a4feb8c8b 100644
+--- a/Core/MemMap.cpp
++++ b/Core/MemMap.cpp
+@@ -449,6 +449,19 @@ static bool BlockShadow_Setup(MemMapSetupFlags flags) {
+ 	if (!blockShadow) {
+ 		return false;
+ 	}
++#ifdef CHIMERA_WATERBOX
++	// Chimera: all of it. The JIT's dispatcher reads the entry of any pc, and a
++	// bad pc's read faults; upstream's exception handler takes that fault, and
++	// this core has none (the signals are the sandbox's). With every entry
++	// there, a bad pc reads 0, is sent to be compiled, and JitAt stops the CPU
++	// as the interpreter does. Pages never written cost nothing.
++	if (!CommitMemoryPages(blockShadow, BLOCK_SHADOW_SIZE)) {
++		FreeMemoryPages(blockShadow, BLOCK_SHADOW_SIZE);
++		blockShadow = nullptr;
++		return false;
++	}
++	return true;
++#endif
+ 	for (size_t i = 0; i < ARRAY_SIZE(views); i++) {
+ 		if (views[i].size == 0 || SkipView(flags, views[i].flags) || (views[i].flags & MV_ME_ONLY))
+ 			continue;
 diff --git a/Core/MemMap.h b/Core/MemMap.h
-index 0ac3684f13..62eb09f2ce 100644
+index c765d71b44..2de4f670ea 100644
 --- a/Core/MemMap.h
 +++ b/Core/MemMap.h
-@@ -113,7 +113,10 @@ enum {
+@@ -128,7 +128,10 @@ enum {
  	// kernel and uncached mirrors onto the same entry, the way they share physical memory.
  	// Where address space is short, bits 28-29 are dropped too, so garbage PCs with those bits
  	// set alias real code instead of faulting.
@@ -278,10 +300,10 @@ index 0ac3684f13..62eb09f2ce 100644
  #else
  	BLOCK_SHADOW_MASK = 0x0FFFFFFF,
 diff --git a/Core/PSPLoaders.cpp b/Core/PSPLoaders.cpp
-index 49d2de3d6e..16c5567af9 100644
+index 3ca9d6c267..83155d40b2 100644
 --- a/Core/PSPLoaders.cpp
 +++ b/Core/PSPLoaders.cpp
-@@ -518,7 +518,14 @@ bool Load_PSP_ELF_PBP(FileLoader *fileLoader, std::string_view discId, bool load
+@@ -666,7 +666,14 @@ bool Load_PSP_ELF_PBP(FileLoader *fileLoader, std::string_view discId, bool load
  		host0Dir = full_path.NavigateUp();
  	}
  
@@ -297,10 +319,10 @@ index 49d2de3d6e..16c5567af9 100644
  
  	std::string finalName = ms_path + file;
 diff --git a/Core/System.cpp b/Core/System.cpp
-index 7c9567ade7..5d89ae66cf 100644
+index 0c43bace74..39f6450117 100644
 --- a/Core/System.cpp
 +++ b/Core/System.cpp
-@@ -334,7 +334,16 @@ static void MountFileSystems() {
+@@ -363,7 +363,16 @@ static void MountFileSystems() {
  		memstickFlags |= FileSystemFlags::STRIP_PSP;
  	}
  
@@ -337,10 +359,10 @@ index 5af37d1a9e..73dd7f199e 100644
  #include <miniupnpc/miniupnpc.h>
  #include <miniupnpc/upnpcommands.h>
 diff --git a/GPU/GPU.cpp b/GPU/GPU.cpp
-index d9502fc6e8..d6cf506232 100644
+index ddd41211a9..e815aa818a 100644
 --- a/GPU/GPU.cpp
 +++ b/GPU/GPU.cpp
-@@ -26,13 +26,15 @@
+@@ -26,14 +26,16 @@
  #include "GPU/GPUCommon.h"
  #include "GPU/Debugger/Stepping.h"
  
@@ -349,15 +371,17 @@ index d9502fc6e8..d6cf506232 100644
  #include "GPU/GLES/GPU_GLES.h"
  #endif
  #include "GPU/Vulkan/GPU_Vulkan.h"
+-#include "GPU/Software/SoftGpu.h"
+ #include "GPU/Null/GPU_Null.h"
 +#endif
- #include "GPU/Software/SoftGpu.h"
++#include "GPU/Software/SoftGpu.h"
  
 -#if PPSSPP_API(D3D11)
 +#if PPSSPP_API(D3D11) && !defined(SOFTGPU_ONLY)
  #include "GPU/D3D11/GPU_D3D11.h"
  #endif
  
-@@ -45,6 +47,9 @@ GPUCommon *gpu;
+@@ -50,6 +52,9 @@ GPUCommon *gpu;
  
  static GPUCommon *CreateGPUCore(GPUCore gpuCore, GraphicsContext *ctx, Draw::DrawContext *draw) {
  	switch (gpuCore) {
@@ -367,7 +391,7 @@ index d9502fc6e8..d6cf506232 100644
  	case GPUCORE_GLES:
  		// Disable GLES on ARM Windows (but leave it enabled on other ARM platforms).
  #if PPSSPP_API(ANY_GL)
-@@ -52,8 +57,6 @@ static GPUCommon *CreateGPUCore(GPUCore gpuCore, GraphicsContext *ctx, Draw::Dra
+@@ -57,8 +62,6 @@ static GPUCommon *CreateGPUCore(GPUCore gpuCore, GraphicsContext *ctx, Draw::Dra
  #else
  		return nullptr;
  #endif
@@ -376,19 +400,19 @@ index d9502fc6e8..d6cf506232 100644
  	case GPUCORE_DIRECTX11:
  #if PPSSPP_API(D3D11)
  		return new GPU_D3D11(ctx, draw);
-@@ -68,6 +71,7 @@ static GPUCommon *CreateGPUCore(GPUCore gpuCore, GraphicsContext *ctx, Draw::Dra
- 			return nullptr;
- 		}
- 		return new GPU_Vulkan(ctx, draw);
-+#endif
+@@ -82,6 +85,7 @@ static GPUCommon *CreateGPUCore(GPUCore gpuCore, GraphicsContext *ctx, Draw::Dra
  #endif
+ 	case GPUCORE_NULL:
+ 		return CreateNullGPU(ctx);
++#endif
  	default:
  		return nullptr;
+ 	}
 diff --git a/GPU/Software/Rasterizer.cpp b/GPU/Software/Rasterizer.cpp
-index de1b7269fe..c9341583cf 100644
+index 45650bc58d..d16c54b95c 100644
 --- a/GPU/Software/Rasterizer.cpp
 +++ b/GPU/Software/Rasterizer.cpp
-@@ -2726,7 +2726,15 @@ void DrawLine(const VertexData &v0, const VertexData &v1, const BinCoords &range
+@@ -2718,7 +2718,15 @@ void DrawLine(const VertexData &v0, const VertexData &v1, const BinCoords &range
  
  	const int steps1 = steps == 0 ? 1 : steps;
  	const LineUV lineUV = state.enableTextures && !state.throughMode ? ComputeLineUV(v0, v1, state.textureProj) : LineUV{};

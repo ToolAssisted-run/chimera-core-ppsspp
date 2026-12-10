@@ -29,9 +29,10 @@ Three prior bodies of work exist (see README for links):
 
 ## Architecture decisions
 
-- **Upstream pin**: `extern/ppsspp` = hrydgard/ppsspp @ master 5fa79c6871 (2026-10-15), unmodified
-  (deca5f432d from 2026-10-13, 761cf347e6 from 2026-10-09, v1.20.4 before that; see "The pin
-  moved to master", "The pin moved again" and "The pin moved for Resistance: Retribution").
+- **Upstream pin**: `extern/ppsspp` = hrydgard/ppsspp @ tag v2.0, 30ac244e06 (2026-12-09), unmodified
+  (master 5fa79c6871 from 2026-10-15, deca5f432d from 2026-10-13, 761cf347e6 from 2026-10-09,
+  v1.20.4 before that; see "The pin moved to master", "The pin moved again", "The pin moved for
+  Resistance: Retribution" and "The pin moved to v2.0").
   Local changes live in `patches/` (git apply at build time), kept as small as possible;
   prefer solving problems in the adapter. If the series grows, move to a proper fork
   under ToolAssisted-run.
@@ -699,3 +700,147 @@ each lands on the declared side. The test script runs it as its
   run-native.
 
 Not tested: a game played with a real gamepad.
+
+## The pin moved to v2.0 (user-decided, 2026-12-10)
+
+The owner asked for the move to PPSSPP's release v2.0 (tag `v2.0`,
+30ac244e06, 2026-12-09), from master 5fa79c6871 of 2026-10-15: 1964
+commits, not counting merges.
+
+What changed upstream that this core had to follow:
+
+- **FFmpeg is in PPSSPP's own tree.** The `ffmpeg` submodule (prebuilt
+  libraries from hrydgard/ppsspp-ffmpeg, which `waterbox/build-ffmpeg.sh`
+  configured and built from source) is gone. Upstream now carries FFmpeg's
+  source in `ext/ffmpeg` and builds it with no configure step, from a
+  hand-kept `ext/ffmpeg-build/config.h` and a list of files,
+  `ext/ffmpeg-build/sources.mk` (99727d8fbc). The build now compiles that
+  list (`sources.sh ffmpeg`, 156 files) into one static library.
+  `waterbox/ffmpeg-config/config.h` includes upstream's settings and turns
+  threads off, as the old build did (`--disable-pthreads`): upstream asks
+  FFmpeg for as many threads as the computer has processors
+  (`Core/HW/MediaEngine.cpp:566`), and a decode must not depend on the
+  computer. The three thread files are left out of the list. Upstream's
+  settings already have no assembly (`ARCH_X86 0`, `HAVE_INLINE_ASM 0`).
+  `build-ffmpeg.sh` is removed, and so is `ffmpeg` from the submodule
+  commands of the workflow, `AGENTS.md` and `docs/BUILDING.md`.
+- **libchdr was updated** (4811df6dcb). Its LZMA is now `lzma-26.02`, and
+  upstream's own build of it (`ext/libchdr-build`) takes only the decoder
+  from it, with PPSSPP's zlib and zstd (`CHDR_SYSTEM_ZLIB`,
+  `CHDR_SYSTEM_ZSTD`); this build does the same.
+- **New files the build needs**: the ad hoc client's `list.c`, `enet.c` and
+  `adhocctl/client` (`ext/aemu_postoffice`), and libdeflate's compressor,
+  for writing CSO files (4ab1066ade). The new files under `Core/` and
+  `GPU/` are found by the list's globs. `Common/Render/DropShadow.cpp` is
+  added to the list.
+- **What the sandbox has no use for is stubbed**, in `waterbox/stubs`:
+  the ad hoc relay server, which v2.0 can run for the players of a local
+  game (`Core/HLE/sceNetAdhoc.cpp:1905`; `PostofficeServer.cpp`: it never
+  listens, and the relay thread ends at once, as it does upstream when the
+  port is taken), VR's new entry points, and the Android driver setting
+  `Core/Config.cpp:2204` calls. The profiler is now compiled into every
+  build and switched on at run time (1db3a7ecce); the core defines
+  `NO_PROFILER`, upstream's switch to leave it out.
+- **Renamed or removed settings**: `iTimeZone` is `iTimeZoneOffset`
+  (`Core/Config.h:640`), and the spline quality setting is gone (always the
+  high one). The driver follows.
+- **The memory stick**: file systems have a new `MoveFileToPath`
+  (`Core/FileSystems/FileSystem.h:160`), which a devctl of `ms0:` uses, and
+  `SeekFile` takes a 64-bit position. The RAM memory stick
+  (`waterbox/ram-filesystem.cpp`) implements both; `RenameFile` now keeps
+  the file in its folder and takes only the last part of the new name, as
+  upstream's own file systems do.
+
+The patches:
+
+- 0001 (guards for the sandbox): the Profiler hunk is dropped (the
+  profiler is left out, above). The memory arena and the GPU switch were
+  written again for v2.0's code; what they do is unchanged. Two hunks are
+  added. `Core_IdleWaitWhileStepping` (`Core/Core.cpp:139`) returns at once.
+  When the CPU stops on a fault (a jump to a bad address, for one), PPSSPP
+  waits up to 2 ms for a debugger; the sandbox has no clock, so a timed wait
+  that every thread is in is a deadlock there, and the core died where the
+  native build lost 2 ms and went on (the frame loop sets the CPU running
+  again). And the JIT's table of compiled code, one entry for each PSP
+  address (the "block shadow", `Core/MemMap.cpp:447`), is now backed by
+  memory in full, not only under valid PSP memory: the JIT reads the entry
+  of any address the CPU jumps to, a bad one's read faults, and upstream's exception handler,
+  which this core does not install, is what took that fault; the core
+  crashed, natively and in the sandbox. Now a bad address reads 0 and `JitAt`
+  stops the CPU, as the interpreter does. Both faults were there in the old
+  version too. v2.0 reached them in the fonts test because
+  `sceKernelSelfStopUnloadModule` is now implemented: the test program
+  unloads itself, and a thread it started runs on into the zeroed memory.
+- 0003 (Vulkan): `VulkanLoader.cpp` lost its static-loading mode, which the
+  patch used; the bridge's loader now returns before the library is looked
+  for. The GPU switch is written for v2.0's code.
+- 0004 (the JIT with masked memory): the JIT now reads the memory base
+  from each CPU's address space (`mips_->space->base`, 11296d32b1, for
+  the Media Engine). The patch uses the base register (RBX) as before, at
+  the same four places.
+- 0002 and 0005 applied unchanged.
+
+Upstream's Media Engine emulation (a second CPU for video and sound, on by
+default in v2.0) needs an address space the masked memory cannot give
+(`Core/MemMap.cpp:715`): PPSSPP says "No Media Engine address space on this
+platform" and runs the high-level Media Engine as before.
+
+Measured on Linux (2026-12-10), the core built from main (the old version)
+against this one:
+
+- `run-gate.sh`: 18 tests pass, 1 fails, 0 skipped (LittleBigPlanet
+  included). The fonts test failed before the two new hunks of 0001
+  (above), the sandbox stuck; it passes now. The one that fails is
+  `vk:game`, and only on time: its run with a state around each of 4188
+  frames on Mesa's software Vulkan has 900 seconds, and the computer was
+  shared (a load average of 150 to 410). Run by hand with no limit
+  (`run-wbx`, the same arguments), it took 1686 seconds, and the straight
+  run and the one with the states give the same picture, sound and memory.
+- `tests/run-game-gate.sh` (Beta Bloc, 4188 frames): native == sandbox, and
+  a state around every frame changes nothing.
+- `tests/run-frontend.sh`: 6 pass. Chimera's contract tests on the package:
+  28 pass, 0 fail.
+- Eight games in Chimera's runner (`chimera-run`) from the package, 1500
+  frames from power-on with no input, each twice, and the second half once
+  more from a state file saved at frame 750 by another run: The 3rd
+  Birthday, Beta Bloc, Crash Tag Team Racing (.iso), LittleBigPlanet (.cso),
+  Arcade Essentials, Myst, Namco Museum Battle Collection, Xyanide
+  Resurrection. In every one the two runs have the same memory and picture,
+  and so has the run from the state, as with the old version. At frame 1500
+  the picture is the old version's in six of them (Myst and Xyanide show a
+  black screen there in both versions); Crash Tag Team Racing shows the
+  same loading screen, and Arcade Essentials the same notice, with PPSSPP's
+  button symbol drawn a little apart. A state is smaller: 18.8 MB against
+  20.4 MB for Beta Bloc at frame 750. Times were not compared (the shared
+  computer).
+- Crash Tag Team Racing (.chd) and Ridge Racer (.chd) cannot be put in a
+  project, as before: the package's disc slot takes iso, cso, pbp, prx and
+  elf. They were played by the native build instead (below).
+
+**Movies made with the old version.** Six input logs were played by the
+native build of each version (`run-native --movie`, the JIT, the software
+renderer), 3600 frames each (Beta Bloc 4188, its committed movie), and
+every frame's picture and sound compared:
+
+| Game | Frames with the same picture | First picture that differs | Pictures at every 300th frame |
+|------|------------------------------|----------------------------|-------------------------------|
+| Beta Bloc (its movie) | 3847 of 4188 | 148 | all the same |
+| Ridge Racer (.chd) | 3530 of 3600 | 3157 | all the same |
+| LittleBigPlanet (.cso) | 1404 of 3600 | 172 | same, or 2 pixels in 1000 |
+| Arcade Essentials | 228 of 3600 | 9 | 1 in 1000 (the button symbol) |
+| Crash Tag Team Racing (.iso) | 443 of 3600 | 12 | apart in the intro (frames 300 to 900), then the same scene |
+| The 3rd Birthday | 1256 of 3600 | 985 | from frame 1500, the same scene, with 1 to 4 per cent of the pixels apart (where the map is) |
+
+Sound differs from early on in all six (from frame 10 to 115). So a movie
+made with the old version does not play back exactly: the frames are
+shifted in time, by upstream's changes to timing (among them 5702b0f511,
+the time the vblank interrupt takes, and the CoreTiming and sound changes),
+and in most of these logs the game ends up in the same place anyway, being
+in menus. The 3rd Birthday, where the stick moves the map, ends up a few
+pixels apart. Nothing in this core puts the old timing back.
+
+**Not shown.** Nothing was run on Windows or on a real graphics card; the
+Vulkan tests ran on Mesa's software Vulkan. No real TAS movie was tried:
+the logs above were made by a script (buttons at fixed intervals), not by
+playing. Games not in the list above were not tried. The ad hoc and
+networking changes of v2.0 were not tried (the sandbox has no network).
