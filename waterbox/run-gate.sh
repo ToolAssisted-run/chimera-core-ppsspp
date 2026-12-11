@@ -393,9 +393,11 @@ vkother="$vkat/gpu/displaylist/state.prx"
 vkwork="$(mktemp -d)"
 printf '{"renderer":"vulkan-hw"}' > "$vkwork/vk.json"
 printf '{"renderer":"software"}' > "$vkwork/sw.json"
+# An hour for a run: vk:game's run with a state around each of its 4188 frames
+# took 28 minutes on Mesa's software Vulkan on a busy shared computer.
 vkrun() { # <name> <settings> <program> <frames> <run-wbx options...>
 	vkname="$1"; vkset="$2"; vkprog="$3"; vkframes="$4"; shift 4
-	CHIMERA_GPU=1 timeout 900 "$natdir/run-wbx" "$gstdir/core.wbx" "$vkprog" "$vkframes" --settings "$vkwork/$vkset.json" "$@" \
+	CHIMERA_GPU=1 timeout 3600 "$natdir/run-wbx" "$gstdir/core.wbx" "$vkprog" "$vkframes" --settings "$vkwork/$vkset.json" "$@" \
 		> "$vkwork/$vkname.out" 2> "$vkwork/$vkname.err"
 }
 vkall() { grep -E '^(videoHash|tailVideoHash|audioHash|domain\[)' "$1"; }

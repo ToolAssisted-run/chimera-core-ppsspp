@@ -796,6 +796,9 @@ against this one:
   shared (a load average of 150 to 410). Run by hand with no limit
   (`run-wbx`, the same arguments), it took 1686 seconds, and the straight
   run and the one with the states give the same picture, sound and memory.
+  The Vulkan tests' limit is now 3600 seconds a run (chosen by the
+  maintainer working for the owner, 2026-12-11); with it the test script
+  passed all 19 tests on the same computer (2817 seconds in all).
 - `tests/run-game-gate.sh` (Beta Bloc, 4188 frames): native == sandbox, and
   a state around every frame changes nothing.
 - `tests/run-frontend.sh`: 6 pass. Chimera's contract tests on the package:
