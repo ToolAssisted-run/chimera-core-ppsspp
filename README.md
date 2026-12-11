@@ -26,8 +26,12 @@ tag). The integration layer is this repository's own work under the **MIT Licens
 two GPL-2.0-or-later exceptions: [`patches/`](patches) (modified PPSSPP source) and
 [`waterbox/psp-driver.cpp`](waterbox/psp-driver.cpp) (adapted from PPSSPP's headless and
 libretro hosts). Built artifacts - `core.wbx` and the core package - combine this code
-with PPSSPP and are therefore distributed under the GPL-2.0-or-later; MIT permits that
-combination. See [`LICENSE`](LICENSE). Earlier integration attempts this work draws on:
+with PPSSPP and the libraries PPSSPP carries, one of which, its ad hoc play client
+aemu_postoffice, is GPL-3.0-only; so they are distributed under the GPL-3.0 (version 3
+only). MIT and PPSSPP's GPL-2.0-or-later permit that combination. See [`LICENSE`](LICENSE);
+every part in the package, with its licence, is listed in
+[`waterbox/package-licenses.json`](waterbox/package-licenses.json). Earlier integration
+attempts this work draws on:
 
 - the native (non-waterboxed) BizHawk port and its C# interface
   (TASEmulators/BizHawk @ 09029d8d, `ExternalCoreProjects/ppsspp`),

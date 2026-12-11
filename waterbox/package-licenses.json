@@ -1,8 +1,8 @@
 {
   "package": "ppsspp",
-  "effectiveTerms": "GPL-2.0-or-later",
+  "effectiveTerms": "GPL-3.0-only",
   "commercialUse": "allowed under the GPL",
-  "note": "The built core combines this repository's MIT integration with PPSSPP and is distributed under the GPL-2.0-or-later. The corresponding source of each part is linked below by exact commit.",
+  "note": "The built core combines this repository's MIT integration with PPSSPP (GPL-2.0-or-later) and the parts below. PPSSPP's ad hoc play client, aemu_postoffice, is GPL-3.0-only, so the core as a whole is distributed under the GPL-3.0 (version 3 only); every other part allows that. Each part's licence text, or the source file that states it where the part has no licence file, is in this folder. The corresponding source of each part is linked by exact commit; a part carried inside PPSSPP's tree (no commit of its own) is in PPSSPP's source at the commit given for PPSSPP.",
   "components": [
     {
       "name": "chimera-core-ppsspp (integration)",
@@ -19,6 +19,214 @@
       "commit": "{submodule:extern/ppsspp}",
       "file": "extern/ppsspp/LICENSE.TXT",
       "sourceUrl": "https://github.com/hrydgard/ppsspp/archive/{commit}.tar.gz"
+    },
+    {
+      "name": "FFmpeg",
+      "license": "LGPL-2.1-or-later",
+      "url": "https://ffmpeg.org",
+      "file": "extern/ppsspp/ext/ffmpeg/COPYING.LGPLv2.1",
+      "note": "Carried in PPSSPP's tree at ext/ffmpeg (FFmpeg 3.0, libavcodec 57.24.102): the decoders and demuxers PPSSPP uses for a game's video and sound, built without threads. Its ext/ffmpeg/LICENSE.md: most files are LGPL-2.1-or-later, some MIT/X11/BSD-style, and in combination the LGPL-2.1-or-later applies."
+    },
+    {
+      "name": "at3_standalone (FFmpeg's ATRAC3 and ATRAC3plus decoders)",
+      "license": "LGPL-2.1-or-later",
+      "url": "https://ffmpeg.org",
+      "file": "extern/ppsspp/ext/ffmpeg/COPYING.LGPLv2.1",
+      "note": "Carried in PPSSPP's tree at ext/at3_standalone, taken from FFmpeg. Each file's header states the LGPL-2.1-or-later; the text is FFmpeg's copy."
+    },
+    {
+      "name": "aemu_postoffice (ad hoc client)",
+      "license": "GPL-3.0-only",
+      "url": "https://github.com/Kethen/aemu_postoffice",
+      "commit": "{submodule:extern/ppsspp/ext/aemu_postoffice}",
+      "file": "extern/ppsspp/ext/aemu_postoffice/LICENSE",
+      "sourceUrl": "https://github.com/Kethen/aemu_postoffice/archive/{commit}.tar.gz",
+      "note": "A submodule of PPSSPP: the client of its ad hoc play relay (client/ and adhocctl/client/), each file marked SPDX GPL-3.0-only. It is why the core as a whole is GPL-3.0. The sandbox has no network, so it never connects."
+    },
+    {
+      "name": "aemu_postoffice (relay server, its semaphore only)",
+      "license": "GPL-3.0-only",
+      "url": "https://github.com/Kethen/aemu_postoffice",
+      "commit": "{submodule:extern/ppsspp/ext/aemu_postoffice}",
+      "file": "extern/ppsspp/ext/aemu_postoffice/LICENSE",
+      "sourceUrl": "https://github.com/Kethen/aemu_postoffice/archive/{commit}.tar.gz",
+      "note": "server_cpp/semaphore.cpp, marked SPDX GPL-3.0-only. The relay server itself is not compiled in (this core stubs it)."
+    },
+    {
+      "name": "libchdr",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/rtissera/libchdr",
+      "commit": "{submodule:extern/ppsspp/ext/libchdr}",
+      "file": "extern/ppsspp/ext/libchdr/LICENSE.txt",
+      "sourceUrl": "https://github.com/rtissera/libchdr/archive/{commit}.tar.gz",
+      "note": "A submodule of PPSSPP: reads CHD disc images."
+    },
+    {
+      "name": "dr_flac",
+      "license": "Unlicense OR MIT-0",
+      "url": "https://github.com/mackron/dr_libs",
+      "file": "extern/ppsspp/ext/libchdr/include/dr_libs/dr_flac.h",
+      "note": "Carried in libchdr (include/dr_libs/dr_flac.h), which decodes FLAC with it. The licence (public domain, or MIT No Attribution) is at the end of the header."
+    },
+    {
+      "name": "LZMA SDK",
+      "license": "Public domain",
+      "url": "https://www.7-zip.org/sdk.html",
+      "file": "extern/ppsspp/ext/lzma-sdk/7zTypes.h",
+      "note": "Two copies: PPSSPP's ext/lzma-sdk and libchdr's deps/lzma-26.02 (its LZMA decoder). Each file's header says public domain (Igor Pavlov)."
+    },
+    {
+      "name": "zstd",
+      "license": "BSD-3-Clause OR GPL-2.0-only",
+      "url": "https://github.com/facebook/zstd",
+      "commit": "{submodule:extern/ppsspp/ext/zstd}",
+      "file": "extern/ppsspp/ext/zstd/LICENSE",
+      "sourceUrl": "https://github.com/facebook/zstd/archive/{commit}.tar.gz",
+      "note": "A submodule of PPSSPP, offered under either licence (ext/zstd/LICENSE or ext/zstd/COPYING); this package takes the BSD-3-Clause, whose text is here."
+    },
+    {
+      "name": "libdeflate",
+      "license": "MIT",
+      "url": "https://github.com/ebiggers/libdeflate",
+      "file": "extern/ppsspp/ext/libdeflate/COPYING",
+      "note": "Carried in PPSSPP's tree at ext/libdeflate: its compressor, for writing CSO images."
+    },
+    {
+      "name": "zlib",
+      "license": "Zlib",
+      "url": "https://zlib.net",
+      "file": "extern/ppsspp/ext/zlib/LICENSE",
+      "note": "Carried in PPSSPP's tree at ext/zlib."
+    },
+    {
+      "name": "libpng 1.7",
+      "license": "Libpng",
+      "url": "http://www.libpng.org/pub/png/libpng.html",
+      "file": "extern/ppsspp/ext/libpng17/png.h",
+      "note": "Carried in PPSSPP's tree at ext/libpng17. The libpng license is stated in png.h, which is the file here."
+    },
+    {
+      "name": "libzip",
+      "license": "BSD-3-Clause",
+      "url": "https://libzip.org",
+      "file": "extern/ppsspp/ext/libzip/zip.h",
+      "note": "Carried in PPSSPP's tree at ext/libzip; it has no licence file there, and the licence is the comment at the top of zip.h."
+    },
+    {
+      "name": "Lua",
+      "license": "MIT",
+      "url": "https://www.lua.org",
+      "commit": "{submodule:extern/ppsspp/ext/lua}",
+      "file": "extern/ppsspp/ext/lua/lua.h",
+      "sourceUrl": "https://github.com/hrydgard/ppsspp-lua/archive/{commit}.tar.gz",
+      "note": "PPSSPP's copy, a submodule (hrydgard/ppsspp-lua). The licence is the notice at the end of lua.h."
+    },
+    {
+      "name": "sol2",
+      "license": "MIT",
+      "url": "https://github.com/ThePhD/sol2",
+      "file": "extern/ppsspp/ext/sol/sol.hpp",
+      "note": "Carried in PPSSPP's tree at ext/sol: one header, the C++ binding to Lua. The licence is the comment at its top."
+    },
+    {
+      "name": "cpu_features",
+      "license": "Apache-2.0",
+      "url": "https://github.com/google/cpu_features",
+      "commit": "{submodule:extern/ppsspp/ext/cpu_features}",
+      "file": "extern/ppsspp/ext/cpu_features/LICENSE",
+      "sourceUrl": "https://github.com/google/cpu_features/archive/{commit}.tar.gz",
+      "note": "A submodule of PPSSPP: tells the host CPU's features."
+    },
+    {
+      "name": "CityHash",
+      "license": "MIT",
+      "url": "https://github.com/google/cityhash",
+      "file": "extern/ppsspp/ext/cityhash/COPYING",
+      "note": "Carried in PPSSPP's tree at ext/cityhash."
+    },
+    {
+      "name": "gason",
+      "license": "MIT",
+      "url": "https://github.com/vivkin/gason",
+      "file": "extern/ppsspp/ext/gason/LICENSE",
+      "note": "Carried in PPSSPP's tree at ext/gason: a JSON reader."
+    },
+    {
+      "name": "Snappy",
+      "license": "BSD-3-Clause",
+      "url": "https://github.com/google/snappy",
+      "file": "extern/ppsspp/ext/snappy/COPYING",
+      "note": "Carried in PPSSPP's tree at ext/snappy: compresses savestates."
+    },
+    {
+      "name": "udis86",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/vmt/udis86",
+      "file": "extern/ppsspp/ext/udis86/LICENSE",
+      "note": "Carried in PPSSPP's tree at ext/udis86: an x86 disassembler, for the JIT's debug output."
+    },
+    {
+      "name": "xxHash",
+      "license": "BSD-2-Clause",
+      "url": "https://github.com/Cyan4973/xxHash",
+      "file": "extern/ppsspp/ext/xxhash.h",
+      "note": "Carried in PPSSPP's tree at ext/xxhash.c and ext/xxhash.h. The licence is the comment at the top of xxhash.h."
+    },
+    {
+      "name": "Basis Universal (transcoder)",
+      "license": "Apache-2.0",
+      "url": "https://github.com/BinomialLLC/basis_universal",
+      "file": "extern/ppsspp/ext/basis_universal/basisu_transcoder.h",
+      "note": "Carried in PPSSPP's tree at ext/basis_universal: the transcoder only, for replacement textures. Apache-2.0, stated at the top of each file; the licence text is the one carried for cpu_features."
+    },
+    {
+      "name": "jpeg-compressor (jpge, jpgd)",
+      "license": "Public domain OR Apache-2.0",
+      "url": "https://github.com/richgel999/jpeg-compressor",
+      "file": "extern/ppsspp/ext/jpge/jpge.h",
+      "note": "Carried in PPSSPP's tree at ext/jpge. Each file says: public domain, or the Apache License 2.0, at the user's choice."
+    },
+    {
+      "name": "libkirk",
+      "license": "GPL-3.0-or-later (kirk_engine.c); GPL-2.0-only OR GPL-3.0-only (bn.c, ec.c); public domain (AES.c)",
+      "url": "https://github.com/hrydgard/ppsspp",
+      "file": "extern/ppsspp/ext/libkirk/kirk_engine.h",
+      "note": "Carried in PPSSPP's tree at ext/libkirk: the PSP's KIRK crypto engine. Each file states its own terms in its header; amctrl.c (by tpu) and SHA1.c (David Ireland, after A.M. Kuchling and Peter Gutmann) state none. The GPL-3.0 text is the one carried for aemu_postoffice."
+    },
+    {
+      "name": "xBRZ",
+      "license": "GPL (no version named), with an exception for linking with MAME",
+      "url": "https://sourceforge.net/projects/xbrz/",
+      "file": "extern/ppsspp/ext/xbrz/xbrz.h",
+      "note": "Carried in PPSSPP's tree at ext/xbrz: a texture scaling filter. The terms are the comment at the top of xbrz.h and xbrz.cpp."
+    },
+    {
+      "name": "SFMT",
+      "license": "BSD-3-Clause",
+      "url": "http://www.math.sci.hiroshima-u.ac.jp/m-mat/MT/SFMT/",
+      "file": "extern/ppsspp/ext/sfmt19937/SFMT.h",
+      "note": "Carried in PPSSPP's tree at ext/sfmt19937: a random number generator. SFMT.h states the 3-clause BSD licence and names a LICENSE.txt that PPSSPP does not carry."
+    },
+    {
+      "name": "RISC-V disassembler",
+      "license": "MIT",
+      "url": "https://github.com/michaeljclark/riscv-disassembler",
+      "file": "extern/ppsspp/ext/riscv-disas.h",
+      "note": "Carried in PPSSPP's tree at ext/riscv-disas.cpp. The licence is the comment at the top of the file."
+    },
+    {
+      "name": "LoongArch disassembler",
+      "license": "MIT",
+      "url": "https://github.com/hrydgard/ppsspp",
+      "file": "extern/ppsspp/ext/loongarch-disasm.h",
+      "note": "Carried in PPSSPP's tree at ext/loongarch-disasm.cpp (Loongson Technology). The licence is the comment at the top of the file."
+    },
+    {
+      "name": "Vulkan headers",
+      "license": "Apache-2.0",
+      "url": "https://github.com/KhronosGroup/Vulkan-Headers",
+      "file": "extern/ppsspp/ext/vulkan/vk_platform.h",
+      "note": "Carried in PPSSPP's tree at ext/vulkan, used only when the Renderer setting is vulkan-hw. Each header is marked SPDX Apache-2.0; the licence text is the one carried for cpu_features."
     },
     {
       "name": "glslang",

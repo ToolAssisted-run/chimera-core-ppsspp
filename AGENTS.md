@@ -146,7 +146,10 @@ the commit that the frontend gate was not run.
 - Test content in the gates is free content. Never commit game images, save
   data or font dumps. Never add network access.
 - Licences: the integration is MIT; `patches/` and `waterbox/psp-driver.cpp`
-  are GPL-2.0-or-later (see `LICENSE`).
+  are GPL-2.0-or-later (see `LICENSE`). The built core is GPL-3.0-only,
+  because PPSSPP's ad hoc client (aemu_postoffice) is. A source file or
+  library newly compiled in gets its entry, with its own licence file, in
+  `waterbox/package-licenses.json`.
 - Scripts that are executable stay executable (git mode 100755). New
   documentation prose is plain ASCII.
 - Commit messages: `type(scope): a full sentence saying what is now true`, or

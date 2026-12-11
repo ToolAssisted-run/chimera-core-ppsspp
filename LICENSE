@@ -10,11 +10,15 @@ This repository is licensed as follows:
   GPL-2.0-or-later, like PPSSPP itself (see LICENSE.GPL-2.0).
 
 - PPSSPP is vendored unmodified as the submodule extern/ppsspp under its own
-  license (GPL-2.0-or-later).
+  license (GPL-2.0-or-later). It carries other projects' code under their
+  own licenses; the ones the core compiles are listed, with their license
+  files, in waterbox/package-licenses.json.
 
 - BUILT ARTIFACTS (core.wbx and the core package) combine this repository's
-  code with PPSSPP and are distributed under the GPL-2.0-or-later. The MIT
-  license below permits that combination.
+  code with PPSSPP and those parts. One of them, PPSSPP's ad hoc play client
+  aemu_postoffice, is GPL-3.0-only, so the built artifacts are distributed
+  under the GPL-3.0, version 3 only (see LICENSE.GPL-3.0). The MIT license
+  below and PPSSPP's GPL-2.0-or-later permit that combination.
 
 ----------------------------------------------------------------------------
 

@@ -850,6 +850,18 @@ pixels apart. Nothing in this core puts the old timing back.
   Racer), 172 (LittleBigPlanet), 9 (Arcade Essentials), 12 (Crash Tag Team
   Racing) and 985 (The 3rd Birthday); the sound differs from frame 10 to
   115 on.
+- Licences (user-decided, 2026-12-11): `waterbox/package-licenses.json`
+  lists every part compiled into the core, each with the licence its own
+  licence file states, or the source file that states it where the part
+  has none: FFmpeg and its ATRAC decoders (LGPL-2.1-or-later), the ad hoc
+  client aemu_postoffice (GPL-3.0-only), libchdr, dr_flac, the LZMA SDK,
+  zstd, libdeflate, zlib, libpng, libzip, Lua, sol2, cpu_features, CityHash,
+  gason, Snappy, udis86, xxHash, Basis Universal, jpeg-compressor, libkirk,
+  xBRZ, SFMT, the RISC-V and LoongArch disassemblers and the Vulkan headers,
+  beside the five listed before. The aemu client is GPL-3.0-only (it was
+  linked in before the move too), so the core as a whole is GPL-3.0,
+  version 3 only; `LICENSE`, the README and `AGENTS.md` say so, and
+  `LICENSE.GPL-3.0` holds the text.
 - The Media Engine stays emulated at a high level, as before (a choice of
   the maintainer working for the owner, 2026-12-11).
 
