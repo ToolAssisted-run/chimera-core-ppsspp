@@ -317,6 +317,31 @@ PY
 	fi
 fi
 
+# A Turbo seek runs frames without copying the picture out and stores states
+# on the way: each must be the same bytes as a state stored after the same
+# frames copied out (Chimera's turbo states check, chimera-run
+# --check-turbo-states). 300 frames of the pinned triangle.prx, which draws
+# early on, recorded with nothing pressed, software renderer.
+ts="$work/turbo"
+if [ ! -f "$pj" ]; then
+	report "turbo-states" FAIL "missing: $pj - the pinned test program has moved"
+elif [ ! -x "$crun" ]; then
+	report "turbo-states" SKIP "chimera-run not built"
+else
+	rm -rf "$ts" && mkdir -p "$ts" && cp "$pj" "$ts/triangle.prx"
+	printf '[Input]\nLogKey:#\n' > "$ts/none.txt"
+	( cd "$ts" && "$crun" --new-project rec.chimeraProject "$package" triangle.prx none.txt > make.log 2>&1 &&
+		"$crun" --project rec.chimeraProject "$package" --files "$ts" --frames 300 --record movie.txt > record.log 2>&1 &&
+		"$crun" --new-project turbo.chimeraProject "$package" triangle.prx movie.txt > make2.log 2>&1 )
+	( cd "$ts" && "$crun" --project turbo.chimeraProject "$package" --files "$ts" --check-turbo-states 100,200,300 ) > "$ts/turbo.log" 2>&1
+	turbo_rc=$?
+	if [ "$turbo_rc" -eq 0 ] && [ "$(grep -c 'turbo-states frame [0-9]*: the same' "$ts/turbo.log")" -eq 3 ]; then
+		report "turbo-states" PASS "states at frames 100, 200 and 300 of triangle.prx are the same bytes drawn or not"
+	else
+		report "turbo-states" FAIL "$(grep -m1 'differs\|chimera-run: ' "$ts/turbo.log" | cut -c1-110) (see tests/work/turbo/turbo.log)"
+	fi
+fi
+
 echo
 echo "$ok ok, $failed failed, $skipped skipped"
 [ "$failed" -eq 0 ]

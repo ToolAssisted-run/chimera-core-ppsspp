@@ -873,3 +873,36 @@ Vulkan tests ran on Mesa's software Vulkan. No real TAS movie was tried:
 the logs above were made by a script (buttons at fixed intervals), not by
 playing. Games not in the list above were not tried. The ad hoc and
 networking changes of v2.0 were not tried (the sandbox has no network).
+
+## The picture is in no savestate (Chimera's turbo states check, 2026-12-11)
+
+Chimera's Turbo seek runs frames without copying the picture out
+(`SetRenderingEnabled(0)`) and stores states on the way. Such a state must
+be the same bytes as one stored after the same frames copied out, or
+TAStudio's state history check reports it as bad. The picture read out of
+PPSSPP (`g_videoBuf` in `psp-driver.cpp`, a heap vector), the copy handed
+to Chimera (`g_video` in `waterbox.cpp`) and the driver's copy of the
+drawing switch (`g_render`) were in memory a state holds, so a state
+stored during a seek held the switch off and an older picture: 1,049,041
+bytes apart from one stored while playing. Every frame shown writes both
+pictures whole and nothing reads them back, so all three are now
+`ECL_INVISIBLE` (`g_videoBuf` an array, filled opaque black at boot as the
+vector was). A state of the test project at frame 299 with every frame
+drawn went from 5,553,648 to 4,501,232 bytes.
+
+The owner decided that every core's test script runs Chimera's check for
+this (user-decided, 2026-12-10). `run-frontend.sh` (`turbo-states`)
+records 300 frames of the pinned `triangle.prx` with nothing pressed and
+runs `chimera-run --check-turbo-states 100,200,300` on them with the
+software renderer: the same at all three frames, about 2 s for the check's
+four runs. Before the change it named `g_render`, `g_video` and 524,288
+bytes of heap; with `g_videoBuf` put back in ordinary memory, broken on
+purpose, it failed naming `g_videoBuf`.
+
+Not fixed, and not in the test: under vulkan-hw, reading the picture out
+changes more than the picture. In new processes, one drawing every frame
+and one drawing none, the states at frame 200 differ in 23,905 bytes,
+where two drawing runs differ in 8 (the Vulkan device's id). That is left
+for a decision. The check also fails under `--gpu` for a reason that is
+not the picture: each of its runs starts from a load, and a load gives the
+core a new Vulkan device (`g_vulkanDevice`).

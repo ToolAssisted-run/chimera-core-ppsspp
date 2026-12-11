@@ -50,13 +50,14 @@ static bool g_axisMode;
 /* Turbo. The host sets this to 0 when nobody is going to look at the frame.
  * ECL_INVISIBLE because it is the frontend's policy for the moment, not part of
  * the machine: a state saved while fast-forwarding must not put the machine
- * back into it when it is loaded to be looked at. The driver's own copy of the
- * flag is ordinary memory and therefore inside the savestate, which is why the
- * export writes both. */
+ * back into it when it is loaded to be looked at. The driver keeps a copy of
+ * the flag, in no savestate either, which is why the export writes both. */
 ECL_INVISIBLE static int g_render = 1;
 
-// Fixed output buffers, savestated as ordinary guest memory.
-static uint32_t g_video[480 * 272];
+// Fixed output buffers. The picture is in no savestate (ECL_INVISIBLE): a
+// Turbo seek does not copy it out, every frame shown writes it whole, and
+// nothing reads it back. The sound is copied out on every frame.
+ECL_INVISIBLE static uint32_t g_video[480 * 272];
 static int16_t g_audio[8192 * 2];
 static int g_audioFrames;
 

@@ -14,6 +14,15 @@
 #include <algorithm>
 #include <vector>
 
+// ECL_INVISIBLE: memory no savestate holds. The native reference has no
+// savestates of miniBox's and no emulibc.h; there it marks nothing.
+#if __has_include(<emulibc.h>)
+#include <emulibc.h>
+#endif
+#ifndef ECL_INVISIBLE
+#define ECL_INVISIBLE
+#endif
+
 #include "ppsspp_config.h"
 
 #include "Common/CPUDetect.h"
@@ -62,9 +71,13 @@ static std::string g_debugOutput;
 static bool g_collectDebugOutput;
 static bool g_verboseLog;
 
-static std::vector<uint32_t> g_videoBuf(480 * 272, 0xFF000000u);
+// The picture read out of PPSSPP and the drawing switch are in no savestate
+// (ECL_INVISIBLE). A Turbo seek reads no picture out, and a state stored on the
+// way must be the same bytes as one stored after the same frames read out.
+// Every readback writes the whole picture again and nothing reads it back.
+ECL_INVISIBLE static uint32_t g_videoBuf[480 * 272];
 static int g_videoW = 480, g_videoH = 272;
-static bool g_render = true;
+ECL_INVISIBLE static bool g_render = true;
 
 // Audio accumulated between frames (interleaved stereo s16 @ 44100).
 static std::vector<int16_t> g_audioAccum;
@@ -470,6 +483,7 @@ int64_t pspdrv_parse_datetime(const char *str) {
 // ---------------------------------------------------------------------------
 
 bool pspdrv_boot(const PspDrvConfig &cfg, std::string *error) {
+	std::fill(g_videoBuf, g_videoBuf + 480 * 272, 0xFF000000u);
 	g_collectDebugOutput = cfg.collectDebugOutput;
 	g_verboseLog = cfg.verboseLog;
 	g_debugOutput.clear();
@@ -716,7 +730,7 @@ static void ReadbackVideo() {
 	// smaller buffers leave the remainder black. (Adapted from headless/
 	// Compare.cpp, TranslateDebugBufferToCompare.)
 	const u32 w = 480, h = 272;
-	std::fill(g_videoBuf.begin(), g_videoBuf.end(), 0xFF000000u);
+	std::fill(g_videoBuf, g_videoBuf + w * h, 0xFF000000u);
 	const u32 safeW = std::min(w, buf.GetStride());
 	const u32 safeH = std::min(h, buf.GetHeight());
 
@@ -823,7 +837,7 @@ void pspdrv_set_rendering(bool on) { g_render = on; }
 const uint32_t *pspdrv_video(int *width, int *height) {
 	if (width) *width = g_videoW;
 	if (height) *height = g_videoH;
-	return g_videoBuf.data();
+	return g_videoBuf;
 }
 
 const int16_t *pspdrv_audio(int *frames) {
