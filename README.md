@@ -52,6 +52,14 @@ from this repository's
 or build it, and put it in Chimera's `Cores` folder: the one beside Chimera's program, or the folder chosen in Tools > Core Manager... > Change folder...
 Tools > Core Manager... lists it. The same file works on Linux and on Windows.
 
+**Movies made before PPSSPP v2.0 desync.** This core now builds PPSSPP v2.0, whose
+timing differs from the version it built before: a movie made with an earlier package
+does not play back the same (the sound parts within two seconds in every game measured,
+the picture within three seconds in four of six). The last package on the previous
+PPSSPP version is the release
+[nightly-2026-12-03](https://github.com/ToolAssisted-run/chimera-core-ppsspp/releases/tag/nightly-2026-12-03)
+(from commit c1358e3e). It stays downloadable: use it to play or finish an older movie.
+
 ## Building
 
 ```sh

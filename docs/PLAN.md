@@ -839,6 +839,20 @@ and in most of these logs the game ends up in the same place anyway, being
 in menus. The 3rd Birthday, where the stick moves the map, ends up a few
 pixels apart. Nothing in this core puts the old timing back.
 
+**Decided after the move.**
+
+- Movies made before the move (user-decided, 2026-12-11): v2.0 goes out as
+  it is, with nothing that brings the old timing back. The README says
+  plainly that a movie made with an earlier package desyncs, and that the
+  last package on the previous version, the release nightly-2026-12-03
+  (built from c1358e3e), stays downloadable for old movies. Measured above:
+  the first picture that differs is at frame 148 (Beta Bloc), 3157 (Ridge
+  Racer), 172 (LittleBigPlanet), 9 (Arcade Essentials), 12 (Crash Tag Team
+  Racing) and 985 (The 3rd Birthday); the sound differs from frame 10 to
+  115 on.
+- The Media Engine stays emulated at a high level, as before (a choice of
+  the maintainer working for the owner, 2026-12-11).
+
 **Not shown.** Nothing was run on Windows or on a real graphics card; the
 Vulkan tests ran on Mesa's software Vulkan. No real TAS movie was tried:
 the logs above were made by a script (buttons at fixed intervals), not by
