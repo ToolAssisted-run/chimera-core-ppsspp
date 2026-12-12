@@ -340,6 +340,19 @@ else
 	else
 		report "turbo-states" FAIL "$(grep -m1 'differs\|chimera-run: ' "$ts/turbo.log" | cut -c1-110) (see tests/work/turbo/turbo.log)"
 	fi
+	# The same on the Vulkan renderer, through the GPU bridge (--gpu): Mesa's
+	# lavapipe where there is no card. SKIP when this computer has no Vulkan.
+	( cd "$ts" && "$crun" --new-project vk.chimeraProject "$package" triangle.prx movie.txt \
+		--settings '{"renderer":"vulkan-hw"}' > make3.log 2>&1 &&
+		"$crun" --project vk.chimeraProject "$package" --files "$ts" --gpu --check-turbo-states 100,200,300 ) > "$ts/turbo-vk.log" 2>&1
+	turbo_rc=$?
+	if grep -q 'no_vulkan_bridge\|no Vulkan' "$ts/turbo-vk.log"; then
+		report "turbo-states:vk" SKIP "this computer has no Vulkan: $(grep -m1 'no_vulkan_bridge\|no Vulkan' "$ts/turbo-vk.log" | cut -c1-90)"
+	elif [ "$turbo_rc" -eq 0 ] && [ "$(grep -c 'turbo-states frame [0-9]*: the same' "$ts/turbo-vk.log")" -eq 3 ]; then
+		report "turbo-states:vk" PASS "the same on vulkan-hw (--gpu)"
+	else
+		report "turbo-states:vk" FAIL "$( (grep -m1 '^turbo-states frame' "$ts/turbo-vk.log" || grep -m1 'chimera-run: ' "$ts/turbo-vk.log") | cut -c1-80) $(grep -m1 '^turbo-states   ' "$ts/turbo-vk.log" | cut -c16-80) (see tests/work/turbo/turbo-vk.log)"
+	fi
 fi
 
 echo

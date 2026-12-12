@@ -720,7 +720,10 @@ static void TurnDrawFrame() {
 	}
 }
 
-static void ReadbackVideo() {
+// convert: whether the picture read back is also converted into g_videoBuf,
+// the picture handed out. Without it the picture is read back from the GPU and
+// dropped (Turbo on the Vulkan renderer, below).
+static void ReadbackVideo(bool convert) {
 	if (!gpu)
 		return;
 	GPUDebugBuffer buf;
@@ -729,6 +732,8 @@ static void ReadbackVideo() {
 			fprintf(stderr, "ReadbackVideo: GetCurrentFramebuffer FAILED\n");
 		return;
 	}
+	if (!convert)
+		return;
 	if (g_verboseLog)
 		fprintf(stderr, "ReadbackVideo: stride2=%d h=%d stride=%d fmt=%d flip=%d\n",
 		        (int)buf.GetStride(), (int)buf.GetHeight(), buf.GetStride(), (int)buf.GetFormat(), buf.GetFlipped() ? 1 : 0);
@@ -833,8 +838,16 @@ void pspdrv_run_frame(const PspDrvInput &input) {
 	// and the format conversion are the only things here that exist purely for
 	// the outside world, so they are what turbo saves; the buffer keeps the
 	// last frame that was read back.
-	if (g_render)
-		ReadbackVideo();
+	//
+	// On the Vulkan renderer the readback is done on every frame, and Turbo
+	// saves only the conversion. Reading the picture back from the device
+	// makes a readback buffer, and memory and the heap with it, that a frame
+	// not read back does not, so a state a Turbo seek stored was not the one
+	// stored on the same frame played (about 1 MiB apart; Chimera's turbo
+	// states check). Chimera's owner chose this for the cores that draw on
+	// the GPU on 2026-12-11: draw always, skip only the copy out.
+	if (g_render || g_onVulkan)
+		ReadbackVideo(g_render);
 	// (after the readback: Vulkan reads a framebuffer back inside a frame)
 	TurnDrawFrame();
 	g_audioFrame.swap(g_audioAccum);

@@ -906,3 +906,45 @@ where two drawing runs differ in 8 (the Vulkan device's id). That is left
 for a decision. The check also fails under `--gpu` for a reason that is
 not the picture: each of its runs starts from a load, and a load gives the
 core a new Vulkan device (`g_vulkanDevice`).
+
+## The Vulkan renderer reads the picture back on every frame (Chimera's turbo states check, 2026-12-12)
+
+The section above left one difference: under vulkan-hw, a frame whose
+picture is read back (`ReadbackVideo`, through PPSSPP's
+`GetCurrentFramebuffer`) makes a readback buffer on the device, and with it
+memory and heap that a frame not read back does not. With the device id out
+of the state (175dd39) and Chimera's bridge giving the same handles after
+every load (Chimera 99aae0d5), that was all that was left: Chimera's check
+with `--gpu` on the 300 frames of `triangle.prx` said "differs" at frames
+100, 200 and 300, 1,048,980 bytes in 70 places (`mal` and the heap).
+
+On the Vulkan renderer the picture is now read back on every frame, and a
+Turbo seek skips only the conversion into `g_videoBuf`. Chimera's owner
+chose this for the cores that draw on the GPU on 2026-12-11 ("always draw":
+do the work on every frame, skip only the copy out); the other way, a
+readback memory made once and kept, would have meant changing PPSSPP's
+Vulkan readback itself. The software renderer is unchanged: it passed
+already, and reads nothing from a device.
+
+`run-frontend.sh` has a second test, `turbo-states:vk`: the same check on
+the same movie with `renderer` vulkan-hw and `--gpu`, which says SKIP when
+the computer has no Vulkan. The frontend job of the workflow now installs
+`libvulkan1` and `mesa-vulkan-drivers`, as the gate job does, so it runs
+on CI on Mesa's lavapipe.
+
+**Measured** (jaffanator01, chimera-dev, Chimera 99aae0d5, lavapipe from
+Mesa 25.2.8: software Vulkan, no real card):
+
+| | main (175dd39) | this change |
+|---|---|---|
+| The check, vulkan-hw, `--gpu`, 100, 200, 300 | differs: 1,048,980 bytes in 70 places | the same (6.2 s for its four runs) |
+| The check, software | the same | the same (1.7 s) |
+| 300 frames in Turbo, vulkan-hw (a whole `chimera-run`, three runs) | 3.52, 3.16, 2.90 s | 3.77, 3.68, 3.67 s |
+| 300 frames drawn, vulkan-hw | 4.12, 4.12, 3.75 s | 4.06, 4.15, 3.60 s |
+| A state, vulkan-hw, frames 100 to 300 | | 22,232,904 bytes |
+
+With this change, RAM and the last picture after 300 frames are the same
+straight, with a state history every 100 frames, with one rewind to frame
+150, and after a load of frame 150's state in a fresh process (vulkan-hw).
+`run-frontend.sh`: 8 ok; with main's package installed, broken on purpose,
+`turbo-states:vk` failed.
