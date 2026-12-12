@@ -244,10 +244,19 @@ static bool StartVulkan(std::string *message) {
 // the frontend's side already.
 //
 // Set after a load (pspdrv_state_loaded), read and cleared at the head of the
-// next frame; and the device the renderer's objects were made on, which is in
-// emulated memory so that a load brings back the value the state was made under.
+// next frame; and the device the renderer's objects were made on.
+//
+// The device is in no state (ECL_INVISIBLE). The frontend names a new device
+// on every load, so a state holding it was different after each load of the
+// same state, and Chimera's turbo states check, which compares states stored
+// after two loads, could never pass with the Vulkan renderer (Chimera,
+// 2026-12-11). Out of the state, after a load it still holds the device from
+// before the load, which is never the new one, or 0 in a process that has run
+// no frame yet, with g_stateLoaded set: the renderer is made again either way.
+// A state stored after a load and before the next frame is still told apart
+// (pspdrv_state_saving): the device it holds is the old one.
 static bool g_stateLoaded;
-static uint64_t g_vulkanDevice;
+ECL_INVISIBLE static uint64_t g_vulkanDevice;
 
 // What the framebuffers held, copied before a state and given back after a
 // load (FramebufferManagerCommon.h). The block is in every state; the scratch
