@@ -548,7 +548,7 @@ bool pspdrv_boot(const PspDrvConfig &cfg, std::string *error) {
 	// upstream's Media Engine scheduling (2026-10 pin) the native reference
 	// and the sandbox then disagreed about a program's RAM (adsrcurve.prx,
 	// from frame 20 on).
-	g_Config.bSeparateSASThread = false;
+	g_Config.bSASMixingThread = false;
 	g_Config.bFirstRun = false;
 	g_Config.bIgnoreBadMemAccess = true;
 	g_Config.sReportHost.clear();

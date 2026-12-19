@@ -948,3 +948,24 @@ straight, with a state history every 100 frames, with one rewind to frame
 150, and after a load of frame 150's state in a fresh process (vulkan-hw).
 `run-frontend.sh`: 8 ok; with main's package installed, broken on purpose,
 `turbo-states:vk` failed.
+
+## Move upstream to PPSSPP v2.0.1 (2026-12-19)
+
+Moved `extern/ppsspp` from release `v2.0` (`30ac244e06`) to release `v2.0.1`
+(`267700baf9`).
+
+What changed for the move:
+- `patches/0004-chimera-the-jit-with-masked-memory.patch` was removed because
+  upstream `v2.0.1` merged the same `MEMBASEREG` handling under
+  `MASKED_PSP_MEMORY` on `PPSSPP_ARCH(AMD64)` in `X64IRCompLoadStore.cpp`,
+  `X64IRCompSystem.cpp`, and `X64IRRegCache.cpp`.
+- `patches/0001-waterbox-guards.patch` was refreshed for `Core/System.cpp`,
+  keeping `DiscImageMemstickFileSystem` and `GetXMBDiscImageFolder` disabled
+  under `CHIMERA_WATERBOX` while keeping the in-memory Memory Stick mount.
+- `waterbox/psp-driver.cpp` was updated for `bSeparateSASThread` ->
+  `bSASMixingThread` in `Core/Config.h` (still forced to `false` so SAS mixing
+  runs deterministically on the emulation thread).
+
+The native reference build (`build/meson-native`) compiled and passed a
+smoke test on `pspautotests/tests/gpu/triangle/triangle.prx`; full guest,
+sandbox, and frontend checks run in CI (`core-gate` and `frontend-gate`).
