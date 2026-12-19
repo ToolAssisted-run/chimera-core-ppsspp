@@ -319,10 +319,36 @@ index 3ca9d6c267..83155d40b2 100644
  
  	std::string finalName = ms_path + file;
 diff --git a/Core/System.cpp b/Core/System.cpp
-index 0c43bace74..39f6450117 100644
+index 5fd1c2d..74d2697 100644
 --- a/Core/System.cpp
 +++ b/Core/System.cpp
-@@ -363,7 +363,16 @@ static void MountFileSystems() {
+@@ -74,7 +74,9 @@
+ #include "Core/FileSystems/MetaFileSystem.h"
+ #include "Core/FileSystems/ISOFileSystem.h"
+ #include "Core/FileSystems/DirectoryFileSystem.h"
++#ifndef CHIMERA_WATERBOX
+ #include "Core/FileSystems/DiscImageMemstickFileSystem.h"
++#endif
+ #include "Core/LuaContext.h"
+ #include "Core/Loaders.h"
+ #include "Core/PSPLoaders.h"
+@@ -354,6 +356,7 @@ static void ShowCompatWarnings(const Compatibility &compat) {
+ 
+ extern const std::string INDEX_FILENAME;
+ 
++#ifndef CHIMERA_WATERBOX
+ // The folder whose disc images go in the XMB's game list. Empty for none, or if it's not the XMB we boot.
+ static Path GetXMBDiscImageFolder() {
+ 	if (g_CoreParameter.fileToStart.GetFilename() != "vshmain.prx" || g_Config.iXmbDiscImageSource == (int)XmbDiscImageSource::OFF) {
+@@ -371,6 +374,7 @@ static Path GetXMBDiscImageFolder() {
+ 	}
+ 	return folder;
+ }
++#endif
+ 
+ static void MountFileSystems() {
+ 	FileSystemFlags memstickFlags = FileSystemFlags::SIMULATE_FAT32 | FileSystemFlags::CARD;
+@@ -382,6 +386,14 @@ static void MountFileSystems() {
  		memstickFlags |= FileSystemFlags::STRIP_PSP;
  	}
  
@@ -334,7 +360,13 @@ index 0c43bace74..39f6450117 100644
 +	auto memstickSystem = Chimera_CreateRamMemstick(&pspFileSystem);
 +	(void)memstickFlags;
 +#else
- 	auto memstickSystem = std::make_shared<DirectoryFileSystem>(&pspFileSystem, g_Config.memStickDirectory, memstickFlags);
+ 	std::shared_ptr<DirectoryFileSystem> memstickSystem;
+ 	const Path discImageFolder = GetXMBDiscImageFolder();
+ 	if (!discImageFolder.empty()) {
+@@ -389,6 +401,7 @@ static void MountFileSystems() {
+ 	} else {
+ 		memstickSystem = std::make_shared<DirectoryFileSystem>(&pspFileSystem, g_Config.memStickDirectory, memstickFlags);
+ 	}
 +#endif
  
  	pspFileSystem.Mount("ms0:", memstickSystem);
